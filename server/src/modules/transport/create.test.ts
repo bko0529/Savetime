@@ -349,13 +349,23 @@ test('이동 중인 이전 건은 확인(finishPrevious)과 version이 있어야
       request_status: 'arrived',
       arrived: true,
     });
-    const { rows: events } = await ctx.pool.query('SELECT name FROM event_log ORDER BY seq');
-    assert.deepEqual(events.map((e) => e.name).slice(-4), [
-      'transport.arrived',
-      'transport.created',
-      'draft.updated',
-      'round.started',
-    ]);
+    const { rows: events } = await ctx.pool.query('SELECT name, room FROM event_log ORDER BY seq');
+    const teamRoom = events.find((e) => e.name === 'transport.created').room;
+    assert.deepEqual(
+      events
+        .filter((e) => e.room === teamRoom)
+        .map((e) => e.name)
+        .slice(-4),
+      ['transport.arrived', 'transport.created', 'draft.updated', 'round.started'],
+    );
+    // 병원 웹도 도착을 알아야 '도착 예정'에서 빠진다 (SFR-121). 팀 방이 아니라 그 병원 방으로
+    assert.deepEqual(
+      events
+        .filter((e) => e.room === `hospital:${hospital}`)
+        .map((e) => e.name)
+        .slice(-2),
+      ['request.changed', 'incoming.arrived'],
+    );
   });
 });
 
