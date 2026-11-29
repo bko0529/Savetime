@@ -22,7 +22,7 @@ export default function ScanScreen() {
   const onScan = async (data: string) => {
     if (handling.current) return;
     const token = parseTeamQr(data);
-    if (!token) return setErr('골든타임즈 팀 QR이 아니에요');
+    if (!token) return setErr('Savetime 팀 QR이 아니에요');
     handling.current = true;
     const e = await joinTeam({ qrToken: token }, role === '운전' ? '운전' : '처치');
     if (e) {

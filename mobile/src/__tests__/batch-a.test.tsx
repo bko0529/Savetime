@@ -14,7 +14,7 @@ import {
   startTransportSync,
   type ServerTransport,
 } from '../transport/engine';
-import { bedsLabel } from '../transport/hospitals';
+import { bedsLabel, maxRadiusFor, startRadiusFor } from '../transport/hospitals';
 import { isOutlier, manualLocation, nearEntrance, setManualLocation } from '../transport/location';
 import { emptyPatient, missingMessage, REQUIRED_FIELDS, UNKNOWN } from '../transport/patient';
 import { patientStore } from '../transport/patientStore';
@@ -125,21 +125,22 @@ describe('환자 정보 입력', () => {
     expect(missingMessage(p)).toBeNull();
   });
 
-  test('반경을 골라 요청한다 (SFR-012)', async () => {
+  test('반경은 고르지 않고 늘 자동으로 요청한다 (D-142)', async () => {
     mockApi.mockResolvedValue({ count: 7 });
     const full = { ...emptyPatient };
     REQUIRED_FIELDS.forEach((k) => ((full[k] as string) = UNKNOWN));
     patientStore.set({ patient: full });
     const create = jest.spyOn(actions, 'create').mockResolvedValue({ ok: true, value: undefined });
     await render(<PatientScreen />);
-    await fireEvent.press(screen.getByRole('radio', { name: '반경 30km' }));
-    await waitFor(() =>
-      expect(mockApi).toHaveBeenCalledWith('GET', expect.stringContaining('radiusKm=30')),
-    );
-    expect(await screen.findByText('7곳')).toBeTruthy();
+    // 반경 버튼·자동 넓히기 스위치가 없다
+    expect(screen.queryByRole('radio', { name: '반경 자동' })).toBeNull();
+    expect(screen.queryByRole('switch')).toBeNull();
+    // 미리 세기는 등급의 최대 반경 안에서
+    expect(await screen.findByText(`최대 ${maxRadiusFor(null)}km 7곳`)).toBeTruthy();
     await fireEvent.press(screen.getByRole('button', { name: '병원에 요청' }));
     await waitFor(() => expect(create).toHaveBeenCalled());
-    expect(create.mock.calls[0]![2]).toBe(30);
+    expect(create.mock.calls[0]![2]).toBe(startRadiusFor(null));
+    expect(create.mock.calls[0]![3]).toEqual({ radius: true, expand: true });
   });
 
   test('위치를 못 잡으면 주소로 기준 위치를 정한다 (SFR-009)', async () => {

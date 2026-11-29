@@ -83,7 +83,7 @@ export function InvitePush({ canOpen }: { canOpen: boolean }) {
           }}
         >
           <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-            <Txt style={{ fontFamily: font.extrabold, fontSize: 11 }}>골든타임즈</Txt>
+            <Txt style={{ fontFamily: font.extrabold, fontSize: 11 }}>Savetime</Txt>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
               <View
                 style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: color.accent }}

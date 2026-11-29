@@ -139,6 +139,12 @@ test('환자 정보: 필수 12개가 다 차야 요청할 수 있고, 확인 불
   await fireEvent.changeText(screen.getByLabelText('직접 입력하세요'), '흉통');
   await fireEvent.press(screen.getByRole('button', { name: '3단계' }));
   await fireEvent.press(screen.getByRole('button', { name: '나머지 확인 불가로 보내기' }));
+  // 의식 수준에는 '확인 불가'가 없어 비워 둔다. 대원이 2단계에서 꼭 고른다
+  expect(patientStore.get().patient.consciousness).toBe('');
+  expect(btn().props.accessibilityState.disabled).toBe(true);
+  await fireEvent.press(screen.getByRole('button', { name: '2단계' }));
+  expect(screen.queryByText('확인 불가')).toBeNull();
+  await fireEvent.press(screen.getByText('명료'));
   expect(REQUIRED_FIELDS.every((k) => String(patientStore.get().patient[k]).trim() !== '')).toBe(
     true,
   );
@@ -146,7 +152,7 @@ test('환자 정보: 필수 12개가 다 차야 요청할 수 있고, 확인 불
   await fireEvent.press(btn());
   await waitFor(() => expect(create).toHaveBeenCalled());
   expect(create.mock.calls[0]![1]).toMatchObject({ complaint: '흉통', sex: '확인 불가' });
-  // 반경은 기본 '자동'(서버가 3곳 이상인 가장 작은 반경), 자동 넓히기 켬 (D-142)
+  // 반경은 고르지 않고 늘 '자동'(서버가 3곳 이상인 가장 작은 반경), 자동 넓히기 켬 (D-142)
   expect(create.mock.calls[0]![3]).toEqual({ radius: true, expand: true });
 });
 
