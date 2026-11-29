@@ -8,10 +8,13 @@ import { AppError } from '../../http/errors.js';
 const normalize = (ip: string) => (ip.startsWith('::ffff:') ? ip.slice(7) : ip);
 
 // 목록이 비어 있으면 검사하지 않는다 (개발·테스트). 운영 관리자 서버는 index.ts 가 빈 목록으로 켜지지 않게 막는다
+// '*' 는 모든 주소 허용: 장소마다 IP 가 바뀌는 시연용. 일부러 적어야만 열리게, 빈 값과 따로 둔다
+// (그래도 관리자 로그인은 비밀번호 + OTP 를 거친다)
 export function adminIpGuard(allowed: string[]): RequestHandler {
   const ips = new Set(allowed.map(normalize));
+  const anyIp = ips.has('*');
   return (req, _res, next) => {
-    if (ips.size === 0 || ips.has(normalize(req.ip ?? ''))) {
+    if (ips.size === 0 || anyIp || ips.has(normalize(req.ip ?? ''))) {
       next();
       return;
     }
