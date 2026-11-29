@@ -74,18 +74,20 @@ async function finishPrevious(
   now: Date,
   previous: { id: string; status: TransportStatus; version: number },
   clientVersion: number | undefined,
-): Promise<EventRecord> {
+): Promise<EventRecord[]> {
   const { to, history } = transitionTransport(previous.status, 'FINISH_PREVIOUS', {
     now,
     version: previous.version,
     clientVersion,
   });
-  const { rows } = await client.query<{ version: number }>(
+  const { rows } = await client.query<{ version: number; arrived_at: Date }>(
     `UPDATE transport
         SET status = $2, arrived_at = now(), arrival_method = 'finish_previous', version = version + 1
-      WHERE id = $1 RETURNING version`,
+      WHERE id = $1 RETURNING version, arrived_at`,
     [previous.id, to],
   );
+  // 병원 웹에 보낼 이벤트. 일반 도착(finish.ts)과 같은 모양: 요청 상태가 바뀌었고, 도착 예정 목록에서 도착으로 (SFR-121)
+  const hospitalEvents: EventRecord[] = [];
   await client.query(
     `INSERT INTO transport_status_history (transport_id, from_status, to_status, event, reason, at)
      VALUES ($1, $2, $3, $4, $5, $6)`,
@@ -101,10 +103,11 @@ async function finishPrevious(
   for (const { target, event } of CASCADE.FINISH_PREVIOUS ?? []) {
     const { rows: requests } = await client.query<{
       id: string;
+      hospital_id: string;
       status: 'confirmed';
       version: number;
     }>(
-      `SELECT hr.id, hr.status, hr.version
+      `SELECT hr.id, hr.hospital_id, hr.status, hr.version
          FROM hospital_request hr JOIN request_round r ON r.id = hr.round_id
         WHERE r.transport_id = $1 AND hr.status = ANY($2::hreq_status[])
         ORDER BY hr.id FOR UPDATE OF hr`,
@@ -112,21 +115,53 @@ async function finishPrevious(
     );
     for (const request of requests) {
       const result = transitionHreq(request.status, event, { now, version: request.version });
-      await client.query(
-        `UPDATE hospital_request SET status = $2, arrived_at = now(), version = version + 1, updated_at = now()
-          WHERE id = $1`,
-        [request.id, result.to],
+      const { rows: arrived } = await client.query<{ version: number }>(
+        `UPDATE hospital_request SET status = $2, arrived_at = $3, version = version + 1, updated_at = now()
+          WHERE id = $1 RETURNING version`,
+        [request.id, result.to, rows[0].arrived_at],
+      );
+      // ID·상태·시각만 (절대 규칙 5). 이게 없으면 병원 웹 '도착 예정'에 환자가 계속 남는다
+      const room = `hospital:${request.hospital_id}`;
+      hospitalEvents.push(
+        {
+          room,
+          name: 'request.changed',
+          entityType: 'hospital_request',
+          entityId: request.id,
+          entityVersion: arrived[0].version,
+          payload: {
+            requestId: Number(request.id),
+            status: result.to,
+            closeReason: null,
+            byName: null,
+            pcName: null,
+          },
+        },
+        {
+          room,
+          name: 'incoming.arrived',
+          entityType: 'hospital_request',
+          entityId: request.id,
+          payload: {
+            requestId: Number(request.id),
+            arrivedAt: rows[0].arrived_at.toISOString(),
+            method: 'finish_previous',
+          },
+        },
       );
     }
   }
-  return {
-    room: '',
-    name: 'transport.arrived',
-    entityType: 'transport',
-    entityId: previous.id,
-    entityVersion: rows[0].version,
-    payload: { transportId: previous.id, method: 'finish_previous' },
-  };
+  return [
+    {
+      room: '',
+      name: 'transport.arrived',
+      entityType: 'transport',
+      entityId: previous.id,
+      entityVersion: rows[0].version,
+      payload: { transportId: previous.id, method: 'finish_previous' },
+    },
+    ...hospitalEvents,
+  ];
 }
 
 // 커밋한 뒤 실시간으로 보낼 것: 기록된 이벤트와 병원에 보낼 회차
@@ -184,7 +219,9 @@ export async function createTransport(
         },
       });
     }
-    events.push(await finishPrevious(client, now, previous, input.previousVersion ?? undefined));
+    events.push(
+      ...(await finishPrevious(client, now, previous, input.previousVersion ?? undefined)),
+    );
   }
 
   if (!input.location) {
@@ -342,9 +379,10 @@ export async function createTransport(
     events.push(round.event);
   }
 
+  // 방을 아직 안 정한 이벤트(room '')만 우리 팀 방으로. 병원 방 이벤트는 그대로 둬야 병원 웹에 간다
   const logged = await appendEvents(
     client,
-    events.map((e) => ({ ...e, room: `team:${teamId}` })),
+    events.map((e) => (e.room ? e : { ...e, room: `team:${teamId}` })),
   );
   return { transportId: input.id, events: logged, roundId };
 }
