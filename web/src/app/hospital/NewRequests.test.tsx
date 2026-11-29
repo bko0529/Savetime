@@ -73,9 +73,10 @@ describe('새 요청 받기 (SFR-117·135·161)', () => {
     expect(server.callsTo(LIST).length).toBeGreaterThan(before);
     expect(screen.getByText('새 이송 요청 1건')).toBeDefined();
     expect(document.title).toBe('🔴 새 이송 요청 1건');
+    // 작은 알림은 목록이 그려진 다음 화면 갱신에서 뜬다. 느린 CI 에서도 되도록 뜰 때까지 기다린다
     const toasts = screen.getByRole('list', { name: '새 요청 알림' });
+    await waitFor(() => expect(toasts.textContent).toContain('R-101 · 흉통 · 도착 약 8분'));
     expect(toasts.textContent).toContain('새 이송 요청');
-    expect(toasts.textContent).toContain('R-101 · 흉통 · 도착 약 8분');
   });
 
   it('여러 건이 오면 작은 알림이 요청마다 1개씩 최신이 위로 쌓이고, 목록에 둘 다', async () => {
@@ -89,10 +90,12 @@ describe('새 요청 받기 (SFR-117·135·161)', () => {
 
     const cards = within(screen.getByRole('list', { name: '요청 목록' })).getAllByRole('listitem');
     expect(cards.map((c) => c.textContent?.slice(0, 5))).toEqual(['R-101', 'R-102']);
-    const toasts = within(screen.getByRole('list', { name: '새 요청 알림' })).getAllByRole(
-      'listitem',
-    );
-    expect(toasts.map((t) => t.textContent?.match(/R-\d+/)?.[0])).toEqual(['R-102', 'R-101']);
+    // 작은 알림은 목록이 그려진 다음 화면 갱신에서 뜬다 (느린 CI 에서 1개만 세던 문제)
+    const toastIds = () =>
+      within(screen.getByRole('list', { name: '새 요청 알림' }))
+        .queryAllByRole('listitem')
+        .map((t) => t.textContent?.match(/R-\d+/)?.[0]);
+    await waitFor(() => expect(toastIds()).toEqual(['R-102', 'R-101']));
     expect(document.title).toBe('🔴 새 이송 요청 2건');
   });
 
