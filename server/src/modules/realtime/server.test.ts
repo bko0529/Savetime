@@ -257,6 +257,20 @@ test('/hospital: 등록 안 된 PC는 거절하고, 다른 PC의 근무로는 �
   });
 });
 
+test('/hospital: 근무 id 가 정수가 아니면 DB 에 묻지 않고 거절하고, 서버는 계속 응답한다 (SFR-117)', async () => {
+  await withRealtime(async (h) => {
+    const a = await addHospitalPc(h.ctx.pool, 'A병원');
+    const socket = await h.connect('/hospital', asCookie(a.token));
+    // 예전에는 bigint 변환 오류가 잡히지 않아 서버 프로세스가 꺼졌다
+    for (const shiftId of [1.5, -1, 0, 1e20, Number.NaN, '1']) {
+      assert.deepEqual(await socket.emitWithAck('alarm.resume', { shiftId }), { ok: false });
+    }
+    assert.deepEqual(await socket.emitWithAck('alarm.resume', { shiftId: a.shiftId }), {
+      ok: true,
+    });
+  });
+});
+
 test('알림 켠 PC가 받았음을 보내면 전달 1곳으로 세고 요청 중을 유지한다 (SFR-161)', async () => {
   await withRealtime(async (h) => {
     const kim = await login(h, 'kim01');

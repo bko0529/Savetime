@@ -275,23 +275,33 @@ export function createRealtime(options: RealtimeOptions): Realtime {
     void socket.join(`hospital:${data.hospitalId}`);
 
     // 탭을 유지한 채 다시 붙으면 같은 PC·같은 근무인지 확인하고 알림 켜기를 되살린다 (SFR-117, 설계 2장)
+    // 왜 try/catch: 소켓 처리기가 async 라 안에서 난 오류를 아무도 잡지 않으면 Node 가 서버 프로세스를 끈다.
+    // 왜 정수 검사: 1.5·-1·1e20 같은 값이 DB 의 bigint 칸으로 가면 DB 오류가 난다. 보내기 전에 걸러 낸다
     socket.on('alarm.resume', async (req: { shiftId?: unknown }, ack: unknown) => {
       if (typeof ack !== 'function') return;
-      const shiftId = typeof req?.shiftId === 'number' ? String(req.shiftId) : null;
-      const { rows } = shiftId
-        ? await pool.query(
-            `UPDATE hospital_shift SET alarm_on_at = now()
-              WHERE id = $1 AND pc_id = $2 AND ended_at IS NULL RETURNING id`,
-            [shiftId, data.pcId],
-          )
-        : { rows: [] };
-      if (!rows[0]) {
+      const raw = req?.shiftId;
+      if (typeof raw !== 'number' || !Number.isSafeInteger(raw) || raw <= 0) {
         ack({ ok: false });
         return;
       }
-      data.shiftId = shiftId!;
-      await socket.join(onRoom(data.hospitalId));
-      ack({ ok: true });
+      const shiftId = String(raw);
+      try {
+        const { rows } = await pool.query(
+          `UPDATE hospital_shift SET alarm_on_at = now()
+            WHERE id = $1 AND pc_id = $2 AND ended_at IS NULL RETURNING id`,
+          [shiftId, data.pcId],
+        );
+        if (!rows[0]) {
+          ack({ ok: false });
+          return;
+        }
+        data.shiftId = shiftId;
+        await socket.join(onRoom(data.hospitalId));
+        ack({ ok: true });
+      } catch (err) {
+        logger.error({ message: (err as Error).message }, '알림 되살리기 실패');
+        ack({ ok: false });
+      }
     });
 
     // REST(알림 켜기)로 방에 들어간 탭은 shiftId 를 모른다(다른 서버가 넣었을 수도 있다).
