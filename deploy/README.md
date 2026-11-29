@@ -20,6 +20,7 @@
 ## 관리자 서버가 하는 일과 안 하는 일 (T-11)
 - 관리자 API(`/api/v1/admin/*`)는 **관리자 서버에서만** 켜진다. 앱 서버에서는 404 (개발 모드 `NODE_ENV=development` 에서만 앱 서버에도 켬).
 - 접속 IP 를 **두 번** 막는다: Caddy(`CADDY_ALLOWED_IPS`) + 서버(`ADMIN_ALLOWED_IPS`, 403 `IP_NOT_ALLOWED`). 운영 관리자 서버는 `ADMIN_ALLOWED_IPS` 가 비어 있으면 아예 켜지지 않는다.
+- 시연처럼 장소마다 IP 가 바뀔 때는 **모두 허용**으로 열 수 있다: `CADDY_ALLOWED_IPS=0.0.0.0/0 ::/0`, `ADMIN_ALLOWED_IPS=*`. 이때는 비밀번호 + OTP 만 관리자 화면을 지킨다. 실제 운영으로 바꾸면 다시 IP 를 좁힌다
 - 실시간은 **보내기 전용**: 앱·병원 웹 연결을 받지 않고, 대원 정지·PC 해제·가입 결과를 Redis 를 거쳐 앱 서버에 붙은 연결로 보낸다. 2분 타이머 같은 작업은 돌리지 않는다.
 - 그래서 두 서버의 `JWT_SECRET`·`REDIS_URL` 은 같아야 한다.
 
@@ -38,8 +39,8 @@
 | | | `AI_API_KEY`, `AI_MODEL` | AI 일지 정리. 시연 전 관리자 화면에서 `journal_ai` 켜기 |
 | | | `ADMIN_ALLOWED_IPS` | **비워 둔다** (앱 서버) |
 | 관리자 | `deploy/admin/.env` | `ADMIN_DOMAIN` | `admin.앱 도메인` |
-| | | `CADDY_ALLOWED_IPS` | 관리자 접속 IP. 띄어쓰기로 여러 개, CIDR(`1.2.3.0/24`)도 됨 |
-| | `deploy/admin/server.env` | 앱 서버 `server.env` 를 복사한 뒤 `ADMIN_ALLOWED_IPS` | 쉼표로 여러 개. **서버 쪽은 CIDR 을 모르고 정확한 IP 만** 받는다 |
+| | | `CADDY_ALLOWED_IPS` | 관리자 접속 IP. 띄어쓰기로 여러 개, CIDR(`1.2.3.0/24`)도 됨. 모두 허용은 `0.0.0.0/0 ::/0` |
+| | `deploy/admin/server.env` | 앱 서버 `server.env` 를 복사한 뒤 `ADMIN_ALLOWED_IPS` | 쉼표로 여러 개. **서버 쪽은 CIDR 을 모르고 정확한 IP 만** 받는다. 모두 허용은 `*` |
 
 - `server.env` 에서 **빈 값 뒤에 설명(`키=   # 설명`)을 붙이지 않는다.** docker compose 는 그 설명 글을 값으로 읽는다(배포 리허설에서 발견). 서버는 `#`로 시작하는 값이 있으면 이름을 알려 주고 켜지지 않는다
 - 서버 로그의 `…가 없어 …` 경고(level 40)는 비워 둔 키 목록이다. 켜자마자 `docker compose logs server` 로 확인한다

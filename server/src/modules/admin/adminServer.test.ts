@@ -46,6 +46,21 @@ async function adminToken(ctx: AuthContext): Promise<string> {
   return signAdminAccessToken(ctx.jwtKey, rows[0].id);
 }
 
+test("ADMIN_ALLOWED_IPS 가 '*' 면 어느 주소에서든 관리자 API 를 쓸 수 있다", async () => {
+  await withAuthContext(async (ctx) => {
+    const token = await adminToken(ctx);
+    const app = adminApp(ctx, ['*']);
+    for (const ip of ['198.51.100.7', '203.0.113.10', '::ffff:192.0.2.1']) {
+      const res = await request(app)
+        .get('/api/v1/admin/hospitals')
+        .set('Origin', WEB_ORIGIN)
+        .set('X-Forwarded-For', ip)
+        .set('Authorization', `Bearer ${token}`);
+      assert.equal(res.status, 200, ip);
+    }
+  });
+});
+
 test('허용 IP 가 아니면 관리자 API 는 로그인부터 403 IP_NOT_ALLOWED, 허용 IP 는 쓸 수 있다', async () => {
   await withAuthContext(async (ctx) => {
     const token = await adminToken(ctx);
