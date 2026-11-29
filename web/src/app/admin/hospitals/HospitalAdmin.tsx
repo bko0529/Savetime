@@ -161,15 +161,17 @@ export function HospitalAdmin() {
       )}
       {items.length > 0 && (
         <div className="panel-table">
-          <table className="data-table data-table-flush">
+          {/* 좁은 화면에서 칸을 억지로 줄이면 '계정 없/음'처럼 글자가 끊겨 줄이 들쭉날쭉해진다.
+              그래서 표의 최소 폭을 정하고, 모자라면 가로로 스크롤한다. 짧은 칸은 줄바꿈하지 않는다 */}
+          <table className="data-table data-table-flush min-w-[1180px] align-middle">
             <thead>
-              <tr className="text-left">
-                <th className="px-3 py-3.5">병원</th>
-                <th className="px-3 py-3.5">계정</th>
-                <th className="px-3 py-3.5">등록 PC</th>
-                <th className="px-3 py-3.5">라이선스 키</th>
-                <th className="px-3 py-3.5">응급실 입구</th>
-                <th className="px-3 py-3.5">
+              <tr className="text-left whitespace-nowrap">
+                <th className="min-w-[220px] px-3 py-3.5">병원</th>
+                <th className="w-[110px] px-3 py-3.5">계정</th>
+                <th className="w-[150px] px-3 py-3.5">등록 PC</th>
+                <th className="w-[170px] px-3 py-3.5">라이선스 키</th>
+                <th className="w-[150px] px-3 py-3.5">응급실 입구</th>
+                <th className="w-[330px] px-3 py-3.5">
                   <span className="sr-only">작업</span>
                 </th>
               </tr>
@@ -178,26 +180,37 @@ export function HospitalAdmin() {
               {items.map((h) => (
                 <tr key={h.id}>
                   <td className="px-3 py-4 font-extrabold">{h.name}</td>
-                  <td className="px-3 py-4">{accountText(h)}</td>
-                  <td className="px-3 py-4 tabular-nums">
-                    {h.pcCount}/{h.pcLimit}
-                    {(h.pcCount ?? 0) > 0 && (
-                      <Button
-                        variant="link"
-                        className="ml-2 text-lg"
-                        aria-label={`${h.name} 등록 PC 보기`}
-                        onClick={() => setPcsOf(h)}
-                      >
-                        PC 보기
-                      </Button>
-                    )}
+                  <td className="px-3 py-4 whitespace-nowrap">{accountText(h)}</td>
+                  <td className="px-3 py-4 whitespace-nowrap tabular-nums">
+                    <div className="flex items-center gap-2">
+                      {h.pcCount}/{h.pcLimit}
+                      {(h.pcCount ?? 0) > 0 && (
+                        <Button
+                          variant="link"
+                          className="h-auto p-0 text-base"
+                          aria-label={`${h.name} 등록 PC 보기`}
+                          onClick={() => setPcsOf(h)}
+                        >
+                          PC 보기
+                        </Button>
+                      )}
+                    </div>
                   </td>
                   {/* 발급 뒤에는 앞 4자리만 보여 준다 (SFR-123) */}
-                  <td className="px-3 py-4 font-mono">
-                    {h.license ? `${h.license.prefix}-····  (${h.license.daysLeft}일 남음)` : '—'}
+                  <td className="px-3 py-4 whitespace-nowrap">
+                    {h.license ? (
+                      <div className="flex flex-col">
+                        <span className="font-mono">{h.license.prefix}-····</span>
+                        <span className="text-sm text-muted-foreground">
+                          {h.license.daysLeft}일 남음
+                        </span>
+                      </div>
+                    ) : (
+                      '—'
+                    )}
                   </td>
                   {/* 저장 안 한 병원은 공공 데이터 좌표로 도착 판정 (SFR-145) */}
-                  <td className="px-3 py-4">
+                  <td className="px-3 py-4 whitespace-nowrap">
                     <div className="flex flex-col items-start gap-1">
                       {h.entrance ? (
                         <span>지정됨</span>
@@ -206,7 +219,7 @@ export function HospitalAdmin() {
                       )}
                       <Button
                         variant="link"
-                        className="h-auto p-0 text-lg"
+                        className="h-auto p-0 text-base"
                         aria-label={`${h.name} 응급실 입구 ${h.entrance ? '바꾸기' : '지정'}`}
                         onClick={() => setEntranceOf(h)}
                       >
@@ -215,7 +228,7 @@ export function HospitalAdmin() {
                     </div>
                   </td>
                   <td className="px-3 py-4">
-                    <div className="flex justify-end gap-2">
+                    <div className="flex justify-end gap-2 whitespace-nowrap">
                       {!h.license && !h.accountActive && (
                         <Button onClick={() => setPending({ kind: 'issue', hospital: h })}>
                           계정 발급
