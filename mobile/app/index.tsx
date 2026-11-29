@@ -69,7 +69,7 @@ export default function HomeScreen() {
 
   return (
     <PhoneScreen
-      title="골든타임즈"
+      title="Savetime"
       subtitle={`${me.name ?? ''} ${me.rank ?? ''} · ${me.safetyCenter ?? ''}`}
       badge={
         <Pressable

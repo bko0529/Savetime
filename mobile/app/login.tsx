@@ -66,7 +66,7 @@ export default function LoginScreen() {
             <LogoMark size={44} />
           </View>
           <Txt style={s.eyebrow}>119 구급대원 전용</Txt>
-          <Txt style={s.title}>골든타임즈</Txt>
+          <Txt style={s.title}>Savetime</Txt>
           <Txt style={[text.body, { marginTop: 6, color: color.muted }]}>
             병원 승인 후 출발하는 이송
           </Txt>

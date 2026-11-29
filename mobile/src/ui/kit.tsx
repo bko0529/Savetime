@@ -135,10 +135,10 @@ export function GlowBackdrop({ glows }: { glows: Glow[] }) {
   );
 }
 
-/** 골든타임즈 심볼 (로고 가이드 색 고정) */
+/** Savetime 심볼 (로고 가이드 색 고정) */
 export function LogoMark({ size = 44 }: { size?: number }) {
   return (
-    <Svg width={size} height={size} viewBox="0 0 48 48" fill="none" accessibilityLabel="골든타임즈">
+    <Svg width={size} height={size} viewBox="0 0 48 48" fill="none" accessibilityLabel="Savetime">
       <Path
         d="M24 14A14 14 0 1 1 10 28H31M20 7.5H28M24 7.5V14"
         stroke={color.logoNavy}

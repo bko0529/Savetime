@@ -48,7 +48,7 @@ export default function WelcomeScreen() {
   if (consent === 'refused') {
     return (
       <PhoneScreen
-        title="골든타임즈"
+        title="Savetime"
         footer={
           <BigButton size="lg" onPress={() => void setConsent('unknown')}>
             다시 동의하기
@@ -65,7 +65,7 @@ export default function WelcomeScreen() {
 
   return (
     <PhoneScreen
-      title="골든타임즈 시작하기"
+      title="Savetime 시작하기"
       subtitle="위치정보 수집 · 이용 안내 (필수)"
       footer={
         <>
