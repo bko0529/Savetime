@@ -2,6 +2,7 @@ import { act, render, screen, waitFor } from '@testing-library/react-native';
 import { Text } from 'react-native';
 import { AuthProvider, useAuth } from '../auth/AuthProvider';
 import type { SignupForm } from '../auth/signupForm';
+import { installFakeXhr } from '../testing/fakeXhr';
 
 jest.mock('expo-secure-store', () => {
   const m = new Map<string, string>();
@@ -31,6 +32,8 @@ const json = (status: number, body: unknown) => ({
 let routes: Record<string, () => unknown> = {};
 beforeEach(() => {
   calls.length = 0;
+  // 가입 신청(사진)은 XHR 로 가지만, 가짜 XHR 이 아래 가짜 fetch 로 넘겨 준다
+  installFakeXhr();
   global.fetch = jest.fn(async (url: string, init: { method: string }) => {
     const path = url.replace(/^.*\/api\/v1/, '');
     calls.push({ method: init.method, url: path });
