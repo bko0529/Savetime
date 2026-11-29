@@ -21,12 +21,17 @@ export function useHospitalRealtime(
   // 서버가 등록을 풀었을 때(응답 없음 등) 다시 등록하려고 숫자를 올린다
   const [attempt, setAttempt] = useState(0);
   // 최신 함수를 소켓 처리기 안에서 쓰려고 ref 에 둔다 (처리기를 다시 달지 않으려고)
+  // 연결은 이 화면이 뜰 때 한 번만 만든다. 함수가 '같은 함수'인지에 기대지 않는다.
+  // 왜: 운영 빌드에서 압축기가 기본값 createHospitalSocket 을 기본값 자리에 펼쳐 넣어,
+  // 화면이 다시 그려질 때마다 새 함수가 되었다 → useEffect 가 매번 다시 돌며 연결을 끊고 새로 만드는
+  // 무한 반복에 빠졌다 (운영에서 병원 웹이 '연결 중'에 멈추고 요청을 못 받음, 2026-11-29)
+  const createSocketRef = useRef(createSocket);
   const sessionChanged = useRef(() => {
     void queryClient.invalidateQueries({ queryKey: ['hw', 'session'] });
   });
 
   useEffect(() => {
-    const socket = createSocket();
+    const socket = createSocketRef.current();
     setSocket(socket);
 
     const onConnect = () => setConnection('connected');
@@ -52,7 +57,7 @@ export function useHospitalRealtime(
       socket.disconnect();
       setSocket(null);
     };
-  }, [createSocket]);
+  }, []);
 
   // 근무 중 + 연결됨 → 서버에 '이 탭이 요청을 받아요'라고 등록한다 (다시 연결될 때마다 새로).
   // 서버는 근무 id 가 이 PC 의 진행 중 근무인지 DB 에서 확인하고, 탭이 끊기면 스스로 등록을 푼다.
