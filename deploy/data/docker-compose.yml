@@ -1,5 +1,6 @@
 # 데이터 서버 1대: PostgreSQL 16 + Redis 7. 앱 서버와 관리자 서버가 같이 쓴다 (기술정의서 7장).
-# 포트는 Lightsail 사설 IP 에만 연다(PRIVATE_IP). 인터넷에 열지 말 것 — 방화벽도 두 서버 사설 IP 만 허용
+# 포트는 사설 IP(Vultr VPC)에만 연다(PRIVATE_IP). 인터넷에 열지 말 것 — 방화벽도 두 서버 사설 IP 만 허용
+# backup: 매일 DB 를 통째로 떠서 ./backups 에 7일치 보관 (QUR-010). 서버 자동 백업(Vultr)과 둘 다 켠다
 services:
   db:
     image: postgres:16
@@ -24,6 +25,17 @@ services:
     ports: ["${PRIVATE_IP}:6379:6379"]
     volumes:
       - redis-data:/data
+  backup:
+    image: postgres:16
+    restart: unless-stopped
+    depends_on: [db]
+    environment:
+      PGPASSWORD: ${POSTGRES_PASSWORD}
+      TZ: Asia/Seoul
+    volumes:
+      - ./backups:/backups
+      - ./backup.sh:/backup.sh:ro
+    entrypoint: ["sh", "/backup.sh"]
 volumes:
   db-data:
   redis-data:
