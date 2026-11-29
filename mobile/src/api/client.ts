@@ -116,6 +116,48 @@ export function setNetHooks(h: typeof netHooks) {
   netHooks = h;
 }
 
+/** api() 가 쓰는 응답의 필요한 부분만 (fetch 의 Response 와 XHR 결과를 같은 모양으로) */
+type ApiResponse = {
+  status: number;
+  ok: boolean;
+  headers: { get(name: string): string | null };
+  json(): Promise<unknown>;
+};
+
+/**
+ * 사진이 붙은 multipart 는 XMLHttpRequest 로 보낸다.
+ * 왜: Expo SDK 58 은 전역 fetch 를 expo/fetch 로 바꾸는데, 이 fetch 는 React Native 식 파일
+ * {uri, name, type} 를 지원하지 않아 보내기도 전에 오류가 난다 (실기기 가입 신청이 '오프라인'으로 실패).
+ * XHR 은 React Native 기본 네트워크를 그대로 써서 uri 의 파일을 직접 읽어 보낸다.
+ * 통신 실패는 fetch 처럼 예외로 던진다 → api() 가 똑같이 오프라인으로 처리
+ */
+export function sendForm(
+  method: string,
+  url: string,
+  headers: Record<string, string>,
+  form: FormData,
+  timeoutMs?: number,
+): Promise<ApiResponse> {
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open(method, url);
+    for (const [k, v] of Object.entries(headers)) xhr.setRequestHeader(k, v);
+    if (timeoutMs) xhr.timeout = timeoutMs;
+    xhr.onload = () => {
+      const text = typeof xhr.responseText === 'string' ? xhr.responseText : '';
+      resolve({
+        status: xhr.status,
+        ok: xhr.status >= 200 && xhr.status < 300,
+        headers: { get: (name) => xhr.getResponseHeader(name) },
+        json: async () => JSON.parse(text) as unknown,
+      });
+    };
+    xhr.onerror = () => reject(new TypeError('Network request failed'));
+    xhr.ontimeout = () => reject(new TypeError('Network request timed out'));
+    xhr.send(form);
+  });
+}
+
 export async function api<T = unknown>(
   method: string,
   path: string,
@@ -128,16 +170,19 @@ export async function api<T = unknown>(
   const token = hooks.get()?.accessToken;
   if (auth && token) headers['Authorization'] = `Bearer ${token}`;
 
-  let res: Response;
-  const ctrl = opt.timeoutMs ? new AbortController() : null;
+  let res: ApiResponse;
+  const url = `${API_BASE_URL}/api/v1${path}`;
+  const ctrl = opt.timeoutMs && !opt.form ? new AbortController() : null;
   const timer = ctrl ? setTimeout(() => ctrl.abort(), opt.timeoutMs) : null;
   try {
-    res = await fetch(`${API_BASE_URL}/api/v1${path}`, {
-      method,
-      headers,
-      body: opt.form ?? (opt.body !== undefined ? JSON.stringify(opt.body) : undefined),
-      ...(ctrl ? { signal: ctrl.signal } : {}),
-    });
+    res = opt.form
+      ? await sendForm(method, url, headers, opt.form, opt.timeoutMs)
+      : await fetch(url, {
+          method,
+          headers,
+          body: opt.body !== undefined ? JSON.stringify(opt.body) : undefined,
+          ...(ctrl ? { signal: ctrl.signal } : {}),
+        });
   } catch {
     netHooks.offline();
     throw new ApiError(0, 'NETWORK', '서버에 연결할 수 없어요. 인터넷 연결을 확인해 주세요');

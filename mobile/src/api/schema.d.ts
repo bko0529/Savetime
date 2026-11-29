@@ -1399,6 +1399,30 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/admin/auth/refresh': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * 관리자 토큰 재발급
+     * @description 15분짜리 관리자 accessToken 이 끝나면 refreshToken 으로 새 토큰을 받는다. 쓸 때마다 새 refreshToken 으로 바뀌고 예전 값은 못 쓴다. 만료 시각은 처음 로그인 기준(최대 14시간) 그대로.
+     *
+     *     **요구사항**: SFR-082, SER-016
+     *     **화면**: (관리자 모든 화면)
+     *     **오류 코드**: TOKEN_REVOKED, TOKEN_EXPIRED
+     */
+    post: operations['post_admin_auth_refresh'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/admin/signups': {
     parameters: {
       query?: never;
@@ -2109,7 +2133,7 @@ export interface components {
       /** @enum {string} */
       kind?: 'first' | 'expand' | 're_request' | 'dest_change';
       /** @enum {integer} */
-      radiusKm?: 10 | 20 | 30 | 40;
+      radiusKm?: 10 | 20 | 30 | 40 | 60 | 80;
       /** Format: date-time */
       sentAt?: string;
       /**
@@ -2201,9 +2225,9 @@ export interface components {
        */
       serverNow?: string;
       /** @enum {integer} */
-      requestRadiusKm?: 10 | 20 | 30 | 40;
+      requestRadiusKm?: 10 | 20 | 30 | 40 | 60 | 80;
       /** @enum {integer} */
-      fallbackRadiusKm?: 10 | 20 | 30 | 40;
+      fallbackRadiusKm?: 10 | 20 | 30 | 40 | 60 | 80;
       /** @enum {string|null} */
       fallbackReason?:
         | 'no_target'
@@ -2288,6 +2312,8 @@ export interface components {
        * @enum {integer|null}
        */
       requestedGrade?: 1 | 2 | 3 | null;
+      /** @description 승인 0곳이면 서버가 반경을 저절로 넓혀 다시 요청하는지 (D-142). 넓힐 데가 없으면 서버가 false 로 */
+      autoExpand?: boolean;
       /** @description 이동 거리 (종료 후, 구급활동일지용, SFR-041) */
       distanceKm?: number | null;
     };
@@ -3547,7 +3573,7 @@ export interface operations {
       query: {
         lat: number;
         lng: number;
-        radiusKm?: 10 | 20 | 30 | 40;
+        radiusKm?: 10 | 20 | 30 | 40 | 60 | 80;
       };
       header?: never;
       path?: never;
@@ -3631,7 +3657,7 @@ export interface operations {
           /** @description finishPrevious일 때 이전 건의 version */
           previousVersion?: number | null;
           /** @enum {integer} */
-          radiusKm: 10 | 20 | 30 | 40;
+          radiusKm: 10 | 20 | 30 | 40 | 60 | 80;
           location?: components['schemas']['LatLng'] | null;
           /** @description 위치 미동의·실패 시 주소 (geocode 결과) */
           address?: string | null;
@@ -3642,6 +3668,13 @@ export interface operations {
            * @enum {integer|null}
            */
           requestedGrade?: 1 | 2 | 3 | null;
+          /** @description 시작 반경 자동 — 요청할 병원이 3곳 이상인 가장 작은 반경(10·20·30·40km, 대학병원급 40·60·80km). 켜면 radiusKm 은 무시 (D-142) */
+          autoRadius?: boolean;
+          /**
+           * @description 승인 0곳으로 요청이 모두 닫히면 서버가 다음 반경의 새 병원에만 다시 요청 (D-142)
+           * @default true
+           */
+          autoExpand?: boolean;
         };
       };
     };
@@ -3787,8 +3820,8 @@ export interface operations {
         content: {
           'application/json': {
             /** @enum {integer} */
-            radiusKm?: 10 | 20 | 30 | 40;
-            /** @description 응급실 빈 병상 1개 이상 + 이상치·제외 병원 뺀 상위 5곳. 고른 등급 이상 먼저, 그 안에서 직선거리순 (SFR-098, D-128) */
+            radiusKm?: 10 | 20 | 30 | 40 | 60 | 80;
+            /** @description 응급실 빈 병상 1개 이상 + 이상치·제외 병원 뺀 상위 5곳. 등급을 골랐으면 그 등급 이상만(다른 등급은 빠짐), 직선거리순 (SFR-098, D-128, D-140) */
             items?: components['schemas']['HospitalCard'][];
             /** @description 반경 안 전체 (지도) */
             map?: components['schemas']['HospitalCard'][];
@@ -3829,7 +3862,7 @@ export interface operations {
            * @description 지금보다 한 단계 큰 값
            * @enum {integer}
            */
-          radiusKm: 10 | 20 | 30 | 40;
+          radiusKm: 10 | 20 | 30 | 40 | 60 | 80;
         };
       };
     };
@@ -3872,7 +3905,7 @@ export interface operations {
            * @description expand일 때 다음 단계 1칸
            * @enum {integer}
            */
-          radiusKm?: 10 | 20 | 30 | 40;
+          radiusKm?: 10 | 20 | 30 | 40 | 60 | 80;
           /** @description 마지막으로 받은 version (SFR-160). 빠지면 400 VERSION_REQUIRED */
           version: number;
           location?: components['schemas']['LatLng'] | null;
@@ -5014,6 +5047,41 @@ export interface operations {
       };
     };
   };
+  post_admin_auth_refresh: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': {
+          refreshToken: string;
+        };
+      };
+    };
+    responses: {
+      /** @description 성공 */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['Tokens'];
+        };
+      };
+      /** @description 오류 (코드는 오류 코드표) */
+      '4XX': {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['Error'];
+        };
+      };
+    };
+  };
   get_admin_signups: {
     parameters: {
       query?: {
@@ -5607,8 +5675,19 @@ export interface operations {
             items: {
               id?: number;
               /** @enum {string} */
-              kind?: 'collect_fail' | 'signup' | 'pc_change' | 'key_expiring' | 'odd_pc';
+              kind?:
+                | 'collect_fail'
+                | 'signup'
+                | 'pc_change'
+                | 'key_expiring'
+                | 'odd_pc'
+                | 'api_quota'
+                | 'integrity';
               text?: string;
+              /** @description 알림 대상 ID. signup = 가입 신청 ID, pc_change·odd_pc = 병원 ID, key_expiring = 라이선스 키 ID, integrity = 발견 건수, api_quota = 80·100. 누르면 해당 화면으로 갈 때 쓴다 */
+              refId?: number | null;
+              /** @description 병원 관련 알림(pc_change·odd_pc·key_expiring)의 병원 이름. 병원 관리 화면에서 그 병원을 찾을 때 쓴다 */
+              hospitalName?: string | null;
               occurrences?: number;
               /** Format: date-time */
               lastAt?: string;
@@ -5709,7 +5788,8 @@ export interface operations {
   get_admin_stats_hospitals: {
     parameters: {
       query?: {
-        days?: 7 | 30;
+        /** @description 기간(일). 0 = 전체 기간 */
+        days?: 0 | 7 | 30;
       };
       header?: never;
       path?: never;
@@ -5725,7 +5805,7 @@ export interface operations {
         content: {
           'application/json': {
             /** @enum {integer} */
-            days?: 7 | 30;
+            days?: 0 | 7 | 30;
             /** @description 핵심 지표 (전체 평균, 병원이 정해지기 전에 끝난 건 포함). 기록이 없으면 null */
             avgRequestToDepartSec?: number | null;
             hospitals?: components['schemas']['HospitalStat'][];
@@ -5748,7 +5828,7 @@ export interface operations {
       query: {
         lat: number;
         lng: number;
-        radiusKm: 10 | 20 | 30 | 40;
+        radiusKm: 10 | 20 | 30 | 40 | 60 | 80;
         grade?: 1 | 2 | 3;
         /** @description 제외 병원 이어받기 (같은 팀·끝난 지 10분 안인 직전 건의 수용 불가 병원을 빼고 센다, SFR-157) */
         prevTransportId?: string;

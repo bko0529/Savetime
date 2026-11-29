@@ -12,3 +12,5 @@ server.env
 
 # 시연 계정·라이선스 키 (npm run demo -- setup 결과, 내 컴퓨터에만)
 .demo-accounts.txt
+# 매일 DB 백업 파일 (서버에만 둔다)
+deploy/data/backups/

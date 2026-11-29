@@ -2,6 +2,7 @@ import { api, setTokenHooks } from '../api/client';
 import { canSignup, gateTarget, type GateInput } from '../gate';
 import { signupError, toSignupFormData, type SignupForm } from '../auth/signupForm';
 import type { Me } from '../api/client';
+import { installFakeXhr, sent } from '../testing/fakeXhr';
 
 const ok: SignupForm = {
   agencyCode: 'cn-sb-019',
@@ -75,16 +76,51 @@ test('다시 신청은 아이디·비밀번호를 보내지 않는다', () => {
   expect(f).not.toHaveProperty('password');
 });
 
-test('사진 요청(form)은 Content-Type 을 직접 붙이지 않는다 (fetch 가 경계값을 붙임)', async () => {
-  const fetchMock = jest
-    .fn()
-    .mockResolvedValue({ ok: true, status: 204, headers: { get: () => null } });
+test('사진 요청(form)은 fetch 가 아니라 XHR 로 보낸다, Content-Type 은 직접 붙이지 않는다 (경계값은 XHR 이 붙임)', async () => {
+  // Expo SDK 58 의 fetch(expo/fetch)는 {uri, name, type} 파일을 못 보낸다 → 실기기에서 '오프라인'으로 실패했다
+  const fetchMock = jest.fn().mockResolvedValue({
+    ok: true,
+    status: 201,
+    headers: { get: (n: string) => (n === 'X-Server-Now' ? '2026-11-29T13:00:00Z' : null) },
+    json: async () => ({ status: 'pending', appliedAt: '2026-11-29T13:00:00Z' }),
+  });
   global.fetch = fetchMock as unknown as typeof fetch;
+  installFakeXhr();
   setTokenHooks({ get: () => null, set: () => {}, lost: () => {} });
   const form = toSignupFormData(ok, true);
-  await api('POST', '/auth/signup', { auth: false, form });
-  expect(fetchMock.mock.calls[0][1].body).toBe(form);
-  expect(fetchMock.mock.calls[0][1].headers['Content-Type']).toBeUndefined();
+  const r = await api('POST', '/auth/signup', { auth: false, form });
+  expect(sent).toHaveLength(1);
+  expect(sent[0].method).toBe('POST');
+  expect(sent[0].url).toMatch(/\/api\/v1\/auth\/signup$/);
+  expect(sent[0].body).toBe(form);
+  expect(sent[0].headers['Content-Type']).toBeUndefined();
+  expect(r).toEqual({ status: 'pending', appliedAt: '2026-11-29T13:00:00Z' });
+});
+
+test('사진 요청의 서버 오류는 서버 문구 그대로 ApiError 로', async () => {
+  global.fetch = jest.fn().mockResolvedValue({
+    ok: false,
+    status: 404,
+    headers: { get: () => null },
+    json: async () => ({
+      error: { code: 'AGENCY_NOT_FOUND', message: '소속기관 코드를 찾을 수 없어요' },
+    }),
+  }) as unknown as typeof fetch;
+  installFakeXhr();
+  await expect(
+    api('POST', '/auth/signup', { auth: false, form: toSignupFormData(ok, true) }),
+  ).rejects.toMatchObject({
+    status: 404,
+    code: 'AGENCY_NOT_FOUND',
+    message: '소속기관 코드를 찾을 수 없어요',
+  });
+});
+
+test('사진 요청이 통신 실패면 NETWORK 오류 (오프라인 표시는 fetch 와 같게)', async () => {
+  installFakeXhr({ fail: true });
+  await expect(
+    api('POST', '/auth/signup', { auth: false, form: toSignupFormData(ok, true) }),
+  ).rejects.toMatchObject({ status: 0, code: 'NETWORK' });
 });
 
 describe('화면 순서: 승인 대기·가입 신청', () => {
