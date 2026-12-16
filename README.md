@@ -4,8 +4,8 @@
 
 | 파트 | 기술 | 담당 | 폴더 |
 |---|---|---|---|
-| 서버 · PM | Node.js 24 / Express 5 · PostgreSQL 16 · Socket.IO 4 | 백강욱 | `server/` |
-| 구급대원 앱 | React Native (Android + iOS) | 진아 | `app/` |
+| 구급대원 백엔드 · 서버 · PM | Node.js 24 / Express 5 · PostgreSQL 16 · Socket.IO 4 | 백강욱 | `server/` |
+| 구급대원 앱 프론트 | React Native (Android + iOS) | 진아 | `app/` |
 | 병원 웹 + 관리자 웹 | Next.js 16 | 승언 | `web/` |
 | 공통 타입 | TypeScript | 모두 | `shared/` |
 
