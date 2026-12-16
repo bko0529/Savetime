@@ -9,6 +9,13 @@
 | 병원 웹 + 관리자 웹 | Next.js 16 | 승언 | `web/` |
 | 공통 타입 | TypeScript | 모두 | `shared/` |
 
+## 사용 방법 (배포판)
+배포된 서비스를 직접 써 보려면 **[docs/사용방법.md](docs/사용방법.md)** 를 보세요. 병원 웹·관리자 웹 주소, 구급대원 앱(APK) 설치, 사용 순서가 있어요. 계정 비밀번호와 병원 라이선스 키는 담당자(백강욱)에게 요청해 주세요.
+
+- 병원 웹: https://158-247-237-227.sslip.io/hospital
+- 관리자 웹: https://64-176-239-86.sslip.io/admin
+- 구급대원 앱(안드로이드 APK): [Release v1.0.0](https://github.com/bko0529/Savetime/releases/tag/v1.0.0)
+
 ## 발표 자료
 `docs/발표자료/` 에 발표·시연 자료를 모아 두었어요. pptx·hwp 는 GitHub 에서 미리보기가 안 되니 내려받아 열어 주세요.
 
